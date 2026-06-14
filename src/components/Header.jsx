@@ -415,4 +415,4 @@ export const Header = ({ onNavigate, currentPage, onCartClick }) => {
       </AnimatePresence>
     </>
   );
-};
+}

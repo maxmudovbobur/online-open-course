@@ -730,4 +730,4 @@ export const ProfilePage = ({ onNavigate }) => {
       </AnimatePresence>
     </div>
   );
-};
+}
