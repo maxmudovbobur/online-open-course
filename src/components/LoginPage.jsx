@@ -1,3 +1,4 @@
+// src/components/LoginPage.jsx
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -16,7 +17,7 @@ export const LoginPage = ({ onNavigate }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
-  const { login, loginWithGoogle, forgotPassword } = useAuth();
+  const { login, forgotPassword } = useAuth(); // loginWithGoogle ni olib tashladik (hook'da yo'q)
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,28 +25,46 @@ export const LoginPage = ({ onNavigate }) => {
     
     await new Promise(resolve => setTimeout(resolve, 1000));
     
-    if (login(email, password)) {
+    const success = login(email, password);
+    
+    if (success) {
       if (rememberMe) {
         localStorage.setItem('rememberedEmail', email);
       } else {
         localStorage.removeItem('rememberedEmail');
       }
-      onNavigate('home');
+      
+      // ADMIN TEKSHIRISH - MUHIM QISM!
+      const currentUser = JSON.parse(localStorage.getItem('user'));
+      console.log('Logged in user:', currentUser); // Debug uchun
+      
+      if (currentUser?.role === 'admin') {
+        toast.success('Welcome Admin! 👑 Redirecting to dashboard...');
+        setTimeout(() => {
+          onNavigate('admin'); // Admin dashboardga o'tish
+        }, 500);
+      } else {
+        toast.success('Login successful! 🎉');
+        setTimeout(() => {
+          onNavigate('home'); // Home pagega o'tish
+        }, 500);
+      }
     }
     setIsLoading(false);
   };
 
   const handleForgotPassword = async (e) => {
     e.preventDefault();
-    if (forgotPassword(resetEmail)) {
+    if (forgotPassword && forgotPassword(resetEmail)) {
       setShowForgotPassword(false);
       setResetEmail('');
+    } else {
+      toast.error('Password reset feature coming soon!');
     }
   };
 
   const handleSocialLogin = (provider) => {
-    toast.success(`Logged in with ${provider}! 🎉`);
-    setTimeout(() => onNavigate('home'), 1000);
+    toast.error(`${provider} login coming soon! Use demo accounts.`);
   };
 
   const demoAccounts = [
@@ -56,7 +75,7 @@ export const LoginPage = ({ onNavigate }) => {
   const fillDemoAccount = (demoEmail, demoPassword) => {
     setEmail(demoEmail);
     setPassword(demoPassword);
-    toast.success(`Demo ${demoEmail === 'admin@globalshop.com' ? 'Admin' : 'User'} account loaded!`);
+    toast.success(`Demo ${demoEmail === 'admin@globalshop.com' ? 'Admin' : 'User'} account loaded! Click Login`);
   };
 
   return (

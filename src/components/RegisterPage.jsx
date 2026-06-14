@@ -4,7 +4,7 @@ import {
   FiMail, FiLock, FiUser, FiArrowRight, FiEye, FiEyeOff,
   FiCheckCircle, FiAlertCircle, FiGithub, FiTwitter,
   FiFacebook, FiShield, FiHeart, FiZap,
-  FiSmartphone, FiKey
+  FiSmartphone, FiKey, FiShield as FiShieldIcon
 } from 'react-icons/fi';
 import { useAuth } from '../hooks/useAuth';
 import toast from 'react-hot-toast';
@@ -25,7 +25,11 @@ export const RegisterPage = ({ onNavigate }) => {
   const [passwordStrength, setPasswordStrength] = useState({ score: 0, message: '', color: '' });
   const [emailValid, setEmailValid] = useState(null);
   const [touched, setTouched] = useState({});
-  const { register, loginWithGoogle } = useAuth();
+  const [role, setRole] = useState('user'); // 'user' yoki 'admin'
+  const [adminSecret, setAdminSecret] = useState('');
+  const [showAdminSecret, setShowAdminSecret] = useState(false);
+  
+  const { register, registerAdmin } = useAuth();
   
   // Password strength checker
   useEffect(() => {
@@ -98,19 +102,46 @@ export const RegisterPage = ({ onNavigate }) => {
       toast.error('Please enter a valid email address');
       return;
     }
+    if (!formData.name.trim()) {
+      toast.error('Please enter your full name');
+      return;
+    }
     
     setIsLoading(true);
-    await new Promise(resolve => setTimeout(resolve, 1000));
     
-    if (register(formData.email, formData.password, formData.name, formData.phone)) {
-      onNavigate('home');
+    // Kichik delay UX uchun
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    let success = false;
+    
+    if (role === 'admin') {
+      if (!adminSecret) {
+        toast.error('Admin secret code is required!');
+        setIsLoading(false);
+        return;
+      }
+      success = registerAdmin(formData.email, formData.password, formData.name, adminSecret);
+    } else {
+      success = register(formData.email, formData.password, formData.name);
     }
+    
+    if (success) {
+      // Muvaffaqiyatli registratsiya
+      setTimeout(() => {
+        onNavigate('home');
+      }, 1000);
+    }
+    
     setIsLoading(false);
   };
   
   const handleSocialSignup = (provider) => {
-    toast.success(`Signed up with ${provider}! 🎉`);
-    setTimeout(() => onNavigate('home'), 1000);
+    toast.loading(`Connecting to ${provider}...`);
+    setTimeout(() => {
+      toast.dismiss();
+      toast.success(`Signed up with ${provider}! 🎉`);
+      setTimeout(() => onNavigate('home'), 1000);
+    }, 1500);
   };
   
   return (
@@ -141,6 +172,39 @@ export const RegisterPage = ({ onNavigate }) => {
           <span className="flex items-center gap-1 text-green-400"><FiCheckCircle size={12} /> Free Shipping</span>
           <span className="flex items-center gap-1 text-blue-400"><FiShield size={12} /> Secure</span>
           <span className="flex items-center gap-1 text-purple-400"><FiZap size={12} /> Fast Delivery</span>
+        </div>
+        
+        {/* Role Selection Tabs */}
+        <div className="flex gap-4 mb-6 bg-white/5 rounded-xl p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setRole('user');
+              setAdminSecret('');
+              setShowAdminSecret(false);
+            }}
+            className={`flex-1 py-2 rounded-lg transition flex items-center justify-center gap-2 ${
+              role === 'user' 
+                ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white' 
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            <FiUser size={16} /> User
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRole('admin');
+              setShowAdminSecret(true);
+            }}
+            className={`flex-1 py-2 rounded-lg transition flex items-center justify-center gap-2 ${
+              role === 'admin' 
+                ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white' 
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            <FiShieldIcon size={16} /> Admin
+          </button>
         </div>
         
         {/* Registration Form */}
@@ -304,6 +368,37 @@ export const RegisterPage = ({ onNavigate }) => {
             )}
           </div>
           
+          {/* Admin Secret Code Field */}
+          <AnimatePresence>
+            {showAdminSecret && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="overflow-hidden"
+              >
+                <label className="block text-gray-300 text-sm mb-2">
+                  Admin Secret Code *
+                  <span className="text-yellow-400 text-xs ml-2">(Required for Admin)</span>
+                </label>
+                <div className="relative">
+                  <FiShieldIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="password"
+                    value={adminSecret}
+                    onChange={(e) => setAdminSecret(e.target.value)}
+                    className="w-full pl-10 pr-4 py-3 rounded-xl glass-effect text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 border border-white/10"
+                    placeholder="Enter admin secret code"
+                    required={role === 'admin'}
+                  />
+                </div>
+                <p className="text-yellow-400 text-xs mt-1">
+                  Demo admin code: <strong className="text-yellow-300">ADMIN123</strong>
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          
           {/* Terms & Conditions */}
           <div className="flex items-start gap-3">
             <input
@@ -311,7 +406,7 @@ export const RegisterPage = ({ onNavigate }) => {
               name="agreeTerms"
               checked={formData.agreeTerms}
               onChange={handleChange}
-              className="w-4 h-4 rounded accent-blue-500 mt-0.5"
+              className="w-4 h-4 rounded accent-blue-500 mt-0.5 cursor-pointer"
               required
             />
             <label className="text-gray-300 text-sm">
@@ -333,7 +428,7 @@ export const RegisterPage = ({ onNavigate }) => {
               name="receiveNewsletter"
               checked={formData.receiveNewsletter}
               onChange={handleChange}
-              className="w-4 h-4 rounded accent-blue-500 mt-0.5"
+              className="w-4 h-4 rounded accent-blue-500 mt-0.5 cursor-pointer"
             />
             <label className="text-gray-300 text-sm">
               Receive exclusive offers and updates via email
@@ -341,10 +436,12 @@ export const RegisterPage = ({ onNavigate }) => {
           </div>
           
           {/* Submit Button */}
-          <button
+          <motion.button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold flex items-center justify-center gap-2 transition hover:shadow-lg disabled:opacity-50 mt-6"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold flex items-center justify-center gap-2 transition hover:shadow-lg disabled:opacity-50 mt-6"
           >
             {isLoading ? (
               <>
@@ -354,7 +451,7 @@ export const RegisterPage = ({ onNavigate }) => {
             ) : (
               <>Create Account <FiArrowRight /></>
             )}
-          </button>
+          </motion.button>
         </form>
         
         {/* Divider */}
@@ -370,6 +467,7 @@ export const RegisterPage = ({ onNavigate }) => {
         {/* Social Signup */}
         <div className="grid grid-cols-4 gap-3 mb-6">
           <button
+            type="button"
             onClick={() => handleSocialSignup('Google')}
             className="p-3 rounded-xl glass-effect hover:bg-white/10 transition group"
           >
@@ -381,22 +479,25 @@ export const RegisterPage = ({ onNavigate }) => {
             </svg>
           </button>
           <button
+            type="button"
             onClick={() => handleSocialSignup('Facebook')}
             className="p-3 rounded-xl glass-effect hover:bg-white/10 transition group"
           >
             <FiFacebook className="w-5 h-5 mx-auto text-gray-400 group-hover:text-blue-500" />
           </button>
           <button
+            type="button"
             onClick={() => handleSocialSignup('Twitter')}
             className="p-3 rounded-xl glass-effect hover:bg-white/10 transition group"
           >
             <FiTwitter className="w-5 h-5 mx-auto text-gray-400 group-hover:text-sky-400" />
           </button>
           <button
-            onClick={() => handleSocialSignup('Apple')}
+            type="button"
+            onClick={() => handleSocialSignup('GitHub')}
             className="p-3 rounded-xl glass-effect hover:bg-white/10 transition group"
           >
-            <FiApple className="w-5 h-5 mx-auto text-gray-400 group-hover:text-white" />
+            <FiGithub className="w-5 h-5 mx-auto text-gray-400 group-hover:text-white" />
           </button>
         </div>
         

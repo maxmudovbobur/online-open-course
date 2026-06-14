@@ -14,6 +14,11 @@ import { AboutPage } from './components/AboutPage';
 import { TeamPage } from './components/TeamPage';
 import { ContactPage } from './components/ContactPage';
 import { WishlistPage } from './components/WishlistPage';
+import { AdminDashboard } from './components/AdminDashboard';
+// ========== MUHIM: Quyidagi 3 ta importni QO'SHING ==========
+import { ProfilePage } from './components/ProfilePage';
+import { OrdersPage } from './components/OrdersPage';
+import { SettingsPage } from './components/SettingsPage';
 import { useCart } from './hooks/useCart';
 
 function App() {
@@ -22,9 +27,11 @@ function App() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const { totalItems } = useCart();
 
+  // Debug uchun - console'da currentPage ni ko'rish
+  console.log('📍 Current page:', currentPage);
+
   return (
     <div className="min-h-screen">
-      {/* SHAFFOF BILDIRISHNOMA - SAYT FONIDA */}
       <Toaster 
         position="top-center" 
         toastOptions={{
@@ -50,8 +57,17 @@ function App() {
         }}
       />
       
-      <Header onNavigate={setCurrentPage} currentPage={currentPage} onCartClick={() => setIsCartOpen(true)} totalItems={totalItems} />
+      {/* Header faqat admin bo'lmagan sahifalarda ko'rsatilsin */}
+      {currentPage !== 'admin' && (
+        <Header 
+          onNavigate={setCurrentPage} 
+          currentPage={currentPage} 
+          onCartClick={() => setIsCartOpen(true)} 
+          totalItems={totalItems} 
+        />
+      )}
       
+      {/* Sahifalar routing */}
       {currentPage === 'home' && <HomePage onNavigate={setCurrentPage} onQuickView={setSelectedProduct} />}
       {currentPage === 'shop' && <ShopPage onNavigate={setCurrentPage} onQuickView={setSelectedProduct} />}
       {currentPage === 'cart' && <CartPage onNavigate={setCurrentPage} />}
@@ -59,11 +75,19 @@ function App() {
       {currentPage === 'login' && <LoginPage onNavigate={setCurrentPage} />}
       {currentPage === 'register' && <RegisterPage onNavigate={setCurrentPage} />}
       {currentPage === 'about' && <AboutPage onNavigate={setCurrentPage} />}
-      {currentPage === 'team' && <TeamPage />}
-      {currentPage === 'contact' && <ContactPage />}
+      {currentPage === 'team' && <TeamPage onNavigate={setCurrentPage} />}
+      {currentPage === 'contact' && <ContactPage onNavigate={setCurrentPage} />}
       {currentPage === 'wishlist' && <WishlistPage onNavigate={setCurrentPage} />}
+      {currentPage === 'admin' && <AdminDashboard onNavigate={setCurrentPage} />}
       
-      <Footer />
+      {/* ========== MUHIM: USER SAHIFALARI - SHULARNI QO'SHING ========== */}
+      {currentPage === 'profile' && <ProfilePage onNavigate={setCurrentPage} />}
+      {currentPage === 'orders' && <OrdersPage onNavigate={setCurrentPage} />}
+      {currentPage === 'settings' && <SettingsPage onNavigate={setCurrentPage} />}
+      
+      {/* Footer faqat admin bo'lmagan sahifalarda ko'rsatilsin */}
+      {currentPage !== 'admin' && <Footer />}
+      
       <CartSidebar isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} onNavigate={setCurrentPage} />
       <ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />
     </div>

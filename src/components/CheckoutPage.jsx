@@ -12,7 +12,7 @@ import toast from 'react-hot-toast';
 
 export const CheckoutPage = ({ onNavigate }) => {
   const { cart, totalPrice, clearCart, cartSummary } = useCart();
-  const { user } = useAuth();
+  const { user, updateProfile } = useAuth();
   
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -26,9 +26,9 @@ export const CheckoutPage = ({ onNavigate }) => {
     phone: user?.phone || '',
     address: user?.address || '',
     apartment: '',
-    city: '',
+    city: user?.city || '',
     state: '',
-    zipCode: '',
+    zipCode: user?.zipCode || '',
     country: 'US',
     cardNumber: '',
     cardName: '',
@@ -42,7 +42,8 @@ export const CheckoutPage = ({ onNavigate }) => {
   const [touched, setTouched] = useState({});
   
   const shipping = totalPrice > 99 ? 0 : 5.99;
-  const finalTotal = totalPrice + shipping;
+  const tax = totalPrice * 0.1;
+  const finalTotal = totalPrice + shipping + tax;
   
   // Payment methods
   const [paymentMethod, setPaymentMethod] = useState('card');
@@ -104,20 +105,35 @@ export const CheckoutPage = ({ onNavigate }) => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (step === 3) {
-      setLoading(true);
-      
-      // Simulate API call
-      setTimeout(() => {
-        const newOrderNumber = 'ORD-' + Math.random().toString(36).substring(2, 10).toUpperCase();
-        setOrderNumber(newOrderNumber);
-        setOrderComplete(true);
-        clearCart();
-        setLoading(false);
-        toast.success(`Order ${newOrderNumber} placed successfully! 🎉`);
-      }, 2000);
+  // Save order to localStorage
+  const saveOrderToLocalStorage = (orderData) => {
+    try {
+      const existingOrders = JSON.parse(localStorage.getItem('orders') || '[]');
+      const updatedOrders = [...existingOrders, orderData];
+      localStorage.setItem('orders', JSON.stringify(updatedOrders));
+      console.log('✅ Order saved successfully:', orderData);
+      return true;
+    } catch (error) {
+      console.error('Error saving order:', error);
+      return false;
+    }
+  };
+  
+  // Update user statistics
+  const updateUserStats = (orderTotal) => {
+    if (!user) return;
+    
+    const updatedUser = {
+      ...user,
+      ordersCount: (user.ordersCount || 0) + 1,
+      totalSpent: (user.totalSpent || 0) + orderTotal,
+      lastOrderDate: new Date().toISOString()
+    };
+    
+    localStorage.setItem('user', JSON.stringify(updatedUser));
+    
+    if (updateProfile) {
+      updateProfile(updatedUser);
     }
   };
   
@@ -134,9 +150,81 @@ export const CheckoutPage = ({ onNavigate }) => {
     return v;
   };
   
+  // Place order
+  const placeOrder = () => {
+    setLoading(true);
+    
+    setTimeout(() => {
+      const newOrderNumber = 'ORD-' + Math.random().toString(36).substring(2, 10).toUpperCase();
+      setOrderNumber(newOrderNumber);
+      
+      // Create order object
+      const newOrder = {
+        id: newOrderNumber,
+        userId: user?.id || null,
+        date: new Date().toISOString(),
+        status: 'pending',
+        items: cart.map(item => ({
+          id: item.id,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          image: item.image || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=100'
+        })),
+        subtotal: totalPrice,
+        shipping: shipping,
+        tax: tax,
+        total: finalTotal,
+        shippingAddress: {
+          fullName: formData.fullName,
+          email: formData.email,
+          phone: formData.phone,
+          address: formData.address,
+          apartment: formData.apartment,
+          city: formData.city,
+          state: formData.state,
+          zipCode: formData.zipCode,
+          country: formData.country
+        },
+        paymentMethod: paymentMethod,
+        paymentDetails: paymentMethod === 'card' ? {
+          cardLast4: formData.cardNumber.slice(-4),
+          cardName: formData.cardName
+        } : null,
+        createdAt: new Date().toISOString()
+      };
+      
+      // Save to localStorage
+      const saved = saveOrderToLocalStorage(newOrder);
+      
+      if (saved) {
+        // Update user stats
+        updateUserStats(finalTotal);
+        
+        // Clear cart
+        clearCart();
+        
+        setOrderComplete(true);
+        toast.success(`Order ${newOrderNumber} placed successfully! 🎉`);
+      } else {
+        toast.error('Failed to place order. Please try again.');
+      }
+      
+      setLoading(false);
+    }, 2000);
+  };
+  
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (step === 3) {
+      placeOrder();
+    }
+  };
+  
+  // If cart is empty
   if (cart.length === 0 && !orderComplete) {
     return (
-      <div className="pt-32 pb-20 min-h-screen flex items-center justify-center">
+      <div className="pt-32 pb-20 min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900">
         <motion.div 
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
@@ -147,7 +235,10 @@ export const CheckoutPage = ({ onNavigate }) => {
           </div>
           <h2 className="text-2xl font-bold text-white mb-3">No items to checkout</h2>
           <p className="text-gray-400 mb-6">Your cart is empty. Add some products to proceed.</p>
-          <button onClick={() => onNavigate('shop')} className="px-8 py-3 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold">
+          <button 
+            onClick={() => onNavigate('shop')} 
+            className="px-8 py-3 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold hover:shadow-lg transition"
+          >
             Start Shopping
           </button>
         </motion.div>
@@ -155,9 +246,10 @@ export const CheckoutPage = ({ onNavigate }) => {
     );
   }
   
+  // Order complete view
   if (orderComplete) {
     return (
-      <div className="pt-24 pb-20 min-h-screen flex items-center justify-center">
+      <div className="pt-24 pb-20 min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900">
         <motion.div 
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -181,7 +273,7 @@ export const CheckoutPage = ({ onNavigate }) => {
             </div>
             <div className="flex justify-between text-sm mb-2">
               <span className="text-gray-400">Payment method:</span>
-              <span className="text-white">Credit Card</span>
+              <span className="text-white capitalize">{paymentMethod}</span>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-gray-400">Shipping to:</span>
@@ -189,10 +281,16 @@ export const CheckoutPage = ({ onNavigate }) => {
             </div>
           </div>
           <div className="flex gap-3">
-            <button onClick={() => onNavigate('shop')} className="flex-1 py-3 rounded-full glass-effect text-white">
+            <button 
+              onClick={() => onNavigate('shop')} 
+              className="flex-1 py-3 rounded-full glass-effect text-white hover:bg-white/10 transition"
+            >
               Continue Shopping
             </button>
-            <button onClick={() => onNavigate('orders')} className="flex-1 py-3 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 text-white">
+            <button 
+              onClick={() => onNavigate('orders')} 
+              className="flex-1 py-3 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold hover:shadow-lg transition"
+            >
               View Orders
             </button>
           </div>
@@ -202,7 +300,7 @@ export const CheckoutPage = ({ onNavigate }) => {
   }
   
   return (
-    <div className="pt-24 pb-20 min-h-screen">
+    <div className="pt-24 pb-20 min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900">
       <div className="container mx-auto px-4">
         {/* Progress Steps */}
         <div className="mb-8 max-w-2xl mx-auto">
@@ -318,7 +416,7 @@ export const CheckoutPage = ({ onNavigate }) => {
                       </div>
                       
                       <div>
-                        <label className="block text-gray-300 text-sm mb-2">Address *</label>
+                        <label className="block text-gray-300 text-sm mb-2">Street Address *</label>
                         <div className="relative">
                           <FiHome className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                           <input
@@ -460,7 +558,6 @@ export const CheckoutPage = ({ onNavigate }) => {
                       <FiCreditCard className="text-blue-400" /> Payment Method
                     </h2>
                     
-                    {/* Payment Method Selector */}
                     <div className="grid grid-cols-3 gap-3 mb-6">
                       {[
                         { id: 'card', name: 'Credit Card', icon: <FiCreditCard /> },
@@ -615,12 +712,11 @@ export const CheckoutPage = ({ onNavigate }) => {
                     </h2>
                     
                     <div className="space-y-6">
-                      {/* Order Items */}
                       <div>
-                        <h3 className="text-white font-semibold mb-3">Items ({cart.length})</h3>
+                        <h3 className="text-white font-semibold mb-3">Order Items ({cart.length})</h3>
                         <div className="space-y-2 max-h-64 overflow-y-auto">
                           {cart.map(item => (
-                            <div key={item.id} className="flex justify-between text-sm">
+                            <div key={item.id} className="flex justify-between text-sm py-2 border-b border-white/5">
                               <span className="text-gray-300">{item.name} x{item.quantity}</span>
                               <span className="text-white">${(item.price * item.quantity).toFixed(2)}</span>
                             </div>
@@ -628,7 +724,6 @@ export const CheckoutPage = ({ onNavigate }) => {
                         </div>
                       </div>
                       
-                      {/* Shipping Info */}
                       <div className="border-t border-white/10 pt-4">
                         <h3 className="text-white font-semibold mb-2">Shipping Address</h3>
                         <p className="text-gray-300 text-sm">
@@ -640,7 +735,6 @@ export const CheckoutPage = ({ onNavigate }) => {
                         </p>
                       </div>
                       
-                      {/* Payment Method */}
                       <div className="border-t border-white/10 pt-4">
                         <h3 className="text-white font-semibold mb-2">Payment Method</h3>
                         <p className="text-gray-300 text-sm capitalize">
@@ -657,7 +751,7 @@ export const CheckoutPage = ({ onNavigate }) => {
                     <button
                       type="button"
                       onClick={handleBack}
-                      className="px-6 py-3 rounded-full glass-effect text-white font-medium"
+                      className="px-6 py-3 rounded-full glass-effect text-white font-medium hover:bg-white/10 transition"
                     >
                       Back
                     </button>
@@ -667,7 +761,7 @@ export const CheckoutPage = ({ onNavigate }) => {
                     <button
                       type="button"
                       onClick={handleNext}
-                      className="flex-1 py-3 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold"
+                      className="flex-1 py-3 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold hover:shadow-lg transition"
                     >
                       Continue
                     </button>
@@ -675,7 +769,7 @@ export const CheckoutPage = ({ onNavigate }) => {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="flex-1 py-3 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+                      className="flex-1 py-3 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-50 hover:shadow-lg transition"
                     >
                       {loading ? (
                         <>
@@ -702,8 +796,8 @@ export const CheckoutPage = ({ onNavigate }) => {
                 
                 <div className="space-y-3 mb-4">
                   <div className="flex justify-between text-gray-300 text-sm">
-                    <span>Subtotal ({cartSummary.subtotal})</span>
-                    <span>${cartSummary.subtotal}</span>
+                    <span>Subtotal ({cart.length} items)</span>
+                    <span>${totalPrice.toFixed(2)}</span>
                   </div>
                   
                   <div className="flex justify-between text-gray-300 text-sm">
@@ -713,7 +807,7 @@ export const CheckoutPage = ({ onNavigate }) => {
                   
                   <div className="flex justify-between text-gray-300 text-sm">
                     <span className="flex items-center gap-1"><FiShield /> Tax (10%)</span>
-                    <span>${(totalPrice * 0.1).toFixed(2)}</span>
+                    <span>${tax.toFixed(2)}</span>
                   </div>
                   
                   <div className="pt-3 border-t border-white/10">
@@ -729,13 +823,11 @@ export const CheckoutPage = ({ onNavigate }) => {
                   </div>
                 </div>
                 
-                {/* Delivery Estimate */}
                 <div className="flex items-center gap-2 text-xs text-gray-500 bg-white/5 rounded-lg p-3 mb-4">
                   <FiClock size={14} />
                   <span>Estimated delivery: 3-5 business days</span>
                 </div>
                 
-                {/* Trust Badges */}
                 <div className="grid grid-cols-3 gap-2 text-center text-[11px] text-gray-500">
                   <div className="flex flex-col items-center gap-1">
                     <FiShield size={14} />

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { 
   FiShoppingBag, FiMenu, FiX, FiUser, FiHeart, FiLogOut, 
   FiSettings, FiPackage, FiSearch, FiChevronDown,
-  FiHome, FiGrid, FiInfo, FiUsers, FiPhone
+  FiHome, FiGrid, FiInfo, FiUsers, FiPhone, FiShield
 } from "react-icons/fi";
 import { useCart } from "../hooks/useCart";
 import { useAuth } from "../hooks/useAuth";
@@ -157,7 +157,17 @@ export const Header = ({ onNavigate, currentPage, onCartClick }) => {
 
             {/* Right side actions */}
             <div className="flex items-center gap-3">
-              {/* Wishlist (YURAKCHA) - WISHLIST COUNT BILAN */}
+              {/* Search Button */}
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={() => setSearchModal(true)}
+                className="hidden md:block p-2 rounded-full glass-effect hover:bg-white/20 transition"
+              >
+                <FiSearch className="text-xl text-white" />
+              </motion.button>
+
+              {/* Wishlist Button */}
               <motion.button
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
@@ -176,7 +186,7 @@ export const Header = ({ onNavigate, currentPage, onCartClick }) => {
                 )}
               </motion.button>
 
-              {/* CART BUTTON (SAVAT) */}
+              {/* Cart Button */}
               <motion.button
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
@@ -217,17 +227,33 @@ export const Header = ({ onNavigate, currentPage, onCartClick }) => {
                       {user ? (
                         <div>
                           <div className="p-4 border-b border-white/10 flex items-center gap-3 bg-gradient-to-r from-blue-500/10 to-purple-500/10">
-                            <img src={user.avatar} className="w-12 h-12 rounded-full border-2 border-blue-400" />
+                            <img src={user.avatar} className="w-12 h-12 rounded-full border-2 border-blue-400" alt="avatar" />
                             <div>
                               <div className="text-white font-semibold">{user.name}</div>
                               <div className="text-gray-400 text-sm">{user.email}</div>
-                              <div className="text-green-400 text-xs flex items-center gap-1 mt-1">
-                                <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                                Active
+                              <div className="flex items-center gap-2 mt-1">
+                                <div className="text-green-400 text-xs flex items-center gap-1">
+                                  <div className="w-2 h-2 bg-green-400 rounded-full"></div>
+                                  Active
+                                </div>
+                                {user.role === 'admin' && (
+                                  <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-0.5 rounded-full">
+                                    Admin
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
                           <div className="py-2">
+                            {/* ADMIN DASHBOARD LINK - MUHIM QISM */}
+                            {user.role === 'admin' && (
+                              <button 
+                                onClick={() => { onNavigate("admin"); setUserMenu(false); }} 
+                                className="w-full px-4 py-2.5 text-left text-yellow-400 hover:bg-white/10 flex items-center gap-3 transition"
+                              >
+                                <FiShield /> Admin Dashboard
+                              </button>
+                            )}
                             <button onClick={() => { onNavigate("profile"); setUserMenu(false); }} className="w-full px-4 py-2.5 text-left text-gray-300 hover:bg-white/10 flex items-center gap-3 transition">
                               <FiUser /> My Profile
                             </button>
@@ -330,6 +356,16 @@ export const Header = ({ onNavigate, currentPage, onCartClick }) => {
                 </div>
                 
                 <hr className="border-white/10" />
+                
+                {/* Mobile Menu Admin Link */}
+                {user?.role === 'admin' && (
+                  <button 
+                    onClick={() => { onNavigate("admin"); setMobileMenu(false); }} 
+                    className="text-yellow-400 py-2 flex items-center gap-2"
+                  >
+                    <FiShield /> Admin Dashboard
+                  </button>
+                )}
                 <button onClick={() => { onNavigate("wishlist"); setMobileMenu(false); }} className="text-gray-300 py-2 flex items-center gap-2">
                   <FiHeart /> Wishlist
                 </button>
